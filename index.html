@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sky Jump - Hyper Visuals</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap');
+
+        :root {
+            --primary: #4cc9f0;
+            --secondary: #f72585;
+            --accent: #ffd700;
+        }
+
+        body {
+            margin: 0;
+            background: #020617;
+            font-family: 'Outfit', sans-serif;
+            color: white;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #game-bg {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
+            z-index: -1;
+            transition: background 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 32px;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.4);
+        }
+
+        .btn-premium {
+            background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-premium:active { transform: scale(0.96); background: rgba(255,255,255,0.15); }
+
+        .tab-btn.active {
+            color: white;
+            border-bottom: 4px solid var(--primary);
+            opacity: 1;
+        }
+
+        canvas { display: block; margin: auto; filter: drop-shadow(0 0 20px rgba(0,0,0,0.5)); }
+
+        @keyframes drift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .animate-drift {
+            background-size: 200% 200%;
+            animation: drift 10s ease infinite;
+        }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="game-bg" class="animate-drift"></div>
+
+<div id="game-container" class="relative w-screen h-screen flex flex-col items-center justify-center">
+    <!-- HUD -->
+    <div id="hud" class="fixed top-6 left-0 right-0 px-6 flex justify-between items-start z-10 pointer-events-none">
+        <div class="glass p-4 px-7">
+            <div id="score" class="text-4xl font-black tracking-tighter italic bg-clip-text text-transparent bg-gradient-to-b from-white to-slate-400">0m</div>
+            <div id="high-score" class="text-[9px] opacity-40 uppercase tracking-[0.3em] mt-1 font-black">Altitude Record</div>
+        </div>
+        <div class="glass p-4 px-6 flex items-center gap-3">
+            <div id="coin-icon-hud" class="w-5 h-5 bg-yellow-400 rounded-full shadow-[0_0_15px_rgba(251,191,36,0.6)]"></div>
+            <span id="coin-count" class="text-2xl font-black">0</span>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- MAIN MENU -->
+    <div id="menu-overlay" class="fixed inset-0 z-20 flex items-center justify-center p-6 bg-slate-950/40 backdrop-blur-md">
+        <div class="glass w-full max-w-sm p-12 flex flex-col items-center text-center border-white/5">
+            <div class="w-20 h-20 bg-gradient-to-br from-sky-400 to-blue-600 rounded-[2rem] rotate-45 mb-10 shadow-[0_20px_50px_rgba(14,165,233,0.4)] flex items-center justify-center">
+                 <div class="rotate-[-45deg] text-3xl font-black text-white">↑</div>
+            </div>
+            <h1 id="menu-title" class="text-6xl font-black mb-2 tracking-tighter italic">SKY JUMP</h1>
+            <p id="menu-msg" class="text-slate-400 mb-12 font-medium tracking-wide">Atmospheric Ascent</p>
+            
+            <button id="playBtn" class="w-full py-5 bg-white text-black rounded-2xl font-black text-xl mb-4 shadow-2xl hover:bg-slate-200 transition-all active:scale-95">LAUNCH</button>
+            <button id="openShopBtn" class="w-full py-5 btn-premium rounded-2xl font-bold text-lg text-slate-200">EQUIPMENT</button>
+        </div>
+    </div>
+
+    <!-- DIFFICULTY SELECT -->
+    <div id="diff-overlay" class="fixed inset-0 z-30 hidden flex items-center justify-center p-6 bg-slate-950/80 backdrop-blur-2xl">
+        <div class="glass w-full max-w-sm p-10 flex flex-col items-center">
+            <h2 class="text-xs font-black tracking-[0.4em] uppercase opacity-30 mb-10 text-white">Select Protocol</h2>
+            <div class="grid gap-4 w-full">
+                <button onclick="startGame('easy')" class="py-5 bg-emerald-500/5 border border-emerald-500/20 rounded-2xl font-black text-emerald-400 hover:bg-emerald-500/20 transition-all">RELAXED</button>
+                <button onclick="startGame('medium')" class="py-5 bg-sky-500/5 border border-sky-500/20 rounded-2xl font-black text-sky-400 hover:bg-sky-500/20 transition-all">STANDARD</button>
+                <button onclick="startGame('hard')" class="py-5 bg-rose-500/5 border border-rose-500/20 rounded-2xl font-black text-rose-400 hover:bg-rose-500/20 transition-all">EXTREME</button>
+            </div>
+            <button onclick="hideOverlay('diff-overlay')" class="mt-8 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-white transition-colors">Abort</button>
+        </div>
+    </div>
+
+    <!-- SHOP -->
+    <div id="shop-overlay" class="fixed inset-0 z-40 hidden flex items-center justify-center p-6 bg-black/90 backdrop-blur-3xl">
+        <div class="glass w-full max-w-lg h-[85vh] flex flex-col overflow-hidden border-white/5 shadow-2xl">
+            <div class="p-8 border-b border-white/5 flex justify-between items-center bg-white/[0.01]">
+                <h2 class="text-3xl font-black italic tracking-tighter">COLLECTION</h2>
+                <div class="flex items-center gap-3 px-5 py-2.5 bg-yellow-400/5 rounded-full border border-yellow-400/10">
+                    <span class="text-yellow-400 text-sm">🪙</span>
+                    <span id="shop-coins" class="text-yellow-400 font-black tracking-tighter text-xl">0</span>
+                </div>
+            </div>
+            
+            <div class="flex px-4 pt-2 bg-white/[0.01]">
+                <button onclick="switchTab('skin')" class="tab-btn flex-1 py-5 font-black text-[10px] tracking-[0.2em] uppercase opacity-30 transition-all" id="tab-skin">Materials</button>
+                <button onclick="switchTab('trail')" class="tab-btn flex-1 py-5 font-black text-[10px] tracking-[0.2em] uppercase opacity-30 transition-all" id="tab-trail">VFX</button>
+                <button onclick="switchTab('theme')" class="tab-btn flex-1 py-5 font-black text-[10px] tracking-[0.2em] uppercase opacity-30 transition-all" id="tab-theme">Atmosphere</button>
+            </div>
+
+            <div id="shop-items-grid" class="flex-1 overflow-y-auto p-8 grid grid-cols-2 gap-6 content-start">
+                <!-- Items injected here -->
+            </div>
+
+            <div class="p-8 border-t border-white/5 bg-white/[0.01]">
+                <button onclick="hideOverlay('shop-overlay')" class="w-full py-5 btn-premium rounded-2xl font-black tracking-widest text-xs">DISMISS</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let gravity = 0.4, jumpForce = -12, playerSpeed = 6;
+    let score = 0, cameraY = 0, gameState = 'MENU', frameCount = 0;
+    let totalCoins = parseInt(localStorage.getItem('skyCoins')) || 0;
+    let highScore = parseInt(localStorage.getItem('skyBest')) || 0;
+    let inventory = JSON.parse(localStorage.getItem('skyInv')) || ['skin_default', 'trail_default', 'theme_space'];
+    let equipped = {
+        skin: localStorage.getItem('skySkin') || 'skin_default',
+        trail: localStorage.getItem('skyTrail') || 'trail_default',
+        theme: localStorage.getItem('skyTheme') || 'theme_space'
+    };
+
+    const ITEMS = {
+        skin: [
+            { id: 'skin_default', name: 'Flux Glass', type: 'animated_glass', color: '#ffffff', price: 0 },
+            { id: 'skin_afterglow', name: 'Neon Pulse', type: 'glow_pulse', color: '#f72585', price: 100 },
+            { id: 'skin_void', name: 'Singularity', type: 'glow_pulse', color: '#7c3aed', price: 250 },
+            { id: 'skin_gold', name: 'Midas Glass', type: 'animated_glass', color: '#fbbf24', price: 400 }
+        ],
+        trail: [
+            { id: 'trail_default', name: 'Nova', color: '#ffffff', price: 0 },
+            { id: 'trail_electric', name: 'Volt', color: '#0ea5e9', price: 100 },
+            { id: 'trail_fury', name: 'Ignition', color: '#ff0055', price: 200 }
+        ],
+        theme: [
+            { id: 'theme_space', name: 'Orbit', grad: 'linear-gradient(180deg, #0f172a 0%, #020617 100%)', pColor: '#1e293b', price: 0 },
+            { id: 'theme_nebula', name: 'Cosmos', grad: 'linear-gradient(180deg, #4c1d95 0%, #0f172a 100%)', pColor: '#8b5cf6', price: 150 },
+            { id: 'theme_matrix', name: 'Data Stream', grad: 'linear-gradient(180deg, #064e3b 0%, #020617 100%)', pColor: '#10b981', price: 250 }
+        ]
+    };
+
+    let player, platforms = [], coins = [], particles = [], keys = {}, highScoreLineY = 0;
+    let currentTab = 'skin';
+
+    class Player {
+        constructor() {
+            this.w = 36; this.h = 36;
+            this.reset();
+        }
+        reset() {
+            this.x = canvas.width/2 - 18;
+            this.y = canvas.height - 150;
+            this.vx = 0; this.vy = 0;
+        }
+        update() {
+            if(keys['ArrowLeft'] || keys['Left']) this.vx = -playerSpeed;
+            else if(keys['ArrowRight'] || keys['Right']) this.vx = playerSpeed;
+            this.vx *= 0.88; this.x += this.vx;
+            
+            if(this.x + this.w < 0) this.x = canvas.width;
+            if(this.x > canvas.width) this.x = -this.w;
+
+            this.vy += gravity; this.y += this.vy;
+
+            if(this.vy > 0) {
+                for(let p of platforms) {
+                    if(this.x + this.w > p.x && this.x < p.x + p.w && this.y + this.h > p.y && this.y + this.h < p.y + p.h + this.vy) {
+                        this.y = p.y - this.h;
+                        this.vy = jumpForce;
+                        spawnImpact(this.x + 18, this.y + 36);
+                        break;
+                    }
+                }
+            }
+
+            for(let i=coins.length-1; i>=0; i--) {
+                let c = coins[i];
+                if(Math.abs(this.x + 18 - (c.x + 10)) < 28 && Math.abs(this.y + 18 - (c.y + 10)) < 28) {
+                    coins.splice(i, 1);
+                    totalCoins++;
+                    updateUI();
+                }
+            }
+            if(this.y - cameraY > canvas.height + 200) gameOver();
+        }
+        draw() {
+            const skin = ITEMS.skin.find(s => s.id === equipped.skin);
+            const yPos = this.y - cameraY;
+            const time = frameCount * 0.05;
+
+            ctx.save();
+            if (skin.type === 'animated_glass') {
+                // Procedural Shifting Glass
+                const grad = ctx.createLinearGradient(
+                    this.x + Math.sin(time)*10, yPos, 
+                    this.x + this.w + Math.cos(time)*10, yPos + this.h
+                );
+                grad.addColorStop(0, skin.color);
+                grad.addColorStop(0.5, 'rgba(255,255,255,0.4)');
+                grad.addColorStop(1, skin.color);
+                
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(this.x, yPos, this.w, this.h, 14);
+                ctx.fill();
+                
+                // Animated Highlight
+                ctx.strokeStyle = `rgba(255,255,255,${0.3 + Math.sin(time)*0.2})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Refraction Flare
+                ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                const flareSize = 10 + Math.sin(time * 2) * 2;
+                ctx.beginPath();
+                ctx.ellipse(this.x + 10, yPos + 10, flareSize, flareSize/2, Math.PI/4, 0, Math.PI*2);
+                ctx.fill();
+            } else {
+                // Pulsing Glow
+                const pulse = 0.8 + Math.sin(time * 1.5) * 0.2;
+                ctx.shadowBlur = 30 * pulse;
+                ctx.shadowColor = skin.color;
+                ctx.fillStyle = skin.color;
+                ctx.beginPath();
+                ctx.roundRect(this.x, yPos, this.w, this.h, 14);
+                ctx.fill();
+                
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = `rgba(255,255,255,${0.5 * pulse})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+    }
+
+    class Platform {
+        constructor(x, y, w, moving) {
+            this.x = x; this.y = y; this.w = w; this.h = 16;
+            this.moving = moving;
+            this.dir = Math.random() < 0.5 ? -1 : 1;
+            this.speed = (1.4 + score/300) * (gravity * 2.8);
+        }
+        update() {
+            if(this.moving) {
+                this.x += this.dir * this.speed;
+                if(this.x <= 0 || this.x + this.w >= canvas.width) this.dir *= -1;
+            }
+        }
+        draw() {
+            const theme = ITEMS.theme.find(t => t.id === equipped.theme);
+            ctx.save();
+            ctx.fillStyle = this.moving ? 'rgba(255,255,255,0.95)' : theme.pColor;
+            if(!this.moving) {
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = theme.pColor;
+            }
+            ctx.beginPath();
+            ctx.roundRect(this.x, this.y - cameraY, this.w, this.h, 8);
+            ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    // Upgraded Coin Rendering (Procedural 3D)
+    function drawCoin(x, y, scale = 1) {
+        const time = frameCount * 0.1;
+        const width = Math.cos(time) * 16 * scale; // Sinusoidal width for rotation
+        const h = 20 * scale;
+        const xPos = x + 10 - width/2;
+        const yPos = y + 10 - h/2 - cameraY;
+
+        ctx.save();
+        // Coin side (depth)
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.ellipse(xPos + width/2, yPos + h/2, Math.abs(width)/2 + 2, h/2, 0, 0, Math.PI*2);
+        ctx.fill();
+
+        // Main face
+        const grad = ctx.createLinearGradient(xPos, yPos, xPos + width, yPos);
+        grad.addColorStop(0, '#fde047');
+        grad.addColorStop(0.5, '#fbbf24');
+        grad.addColorStop(1, '#f59e0b');
+        
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(xPos + width/2, yPos + h/2, Math.abs(width)/2, h/2, 0, 0, Math.PI*2);
+        ctx.fill();
+
+        // Reflection highlight
+        if (width > 0) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.ellipse(xPos + width/2, yPos + h/2, width/3, h/3, 0.5, 0, Math.PI);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function spawnImpact(x, y) {
+        const color = ITEMS.trail.find(t => t.id === equipped.trail).color;
+        for(let i=0; i<15; i++) {
+            particles.push({
+                x, y, 
+                vx: (Math.random()-0.5)*10, 
+                vy: (Math.random()-0.5)*5,
+                life: 1, 
+                color,
+                size: Math.random() * 5 + 2
+            });
+        }
+    }
+
+    function generatePlatform(y) {
+        const w = Math.max(50, 150 - score/10);
+        const x = Math.random() * (canvas.width - w);
+        const moving = score > 20 && Math.random() < Math.min(0.75, score/300);
+        platforms.push(new Platform(x, y, w, moving));
+        if(Math.random() < 0.18) coins.push({ x: x+w/2-10, y: y-45 });
+    }
+
+    function updateUI() {
+        document.getElementById('coin-count').innerText = totalCoins;
+        document.getElementById('shop-coins').innerText = totalCoins;
+        localStorage.setItem('skyCoins', totalCoins);
+        localStorage.setItem('skyBest', highScore);
+        const theme = ITEMS.theme.find(t => t.id === equipped.theme);
+        document.getElementById('game-bg').style.background = theme.grad;
+    }
+
+    function renderShop() {
+        const grid = document.getElementById('shop-items-grid');
+        grid.innerHTML = '';
+        ITEMS[currentTab].forEach(item => {
+            const owned = inventory.includes(item.id);
+            const active = equipped[currentTab] === item.id;
+            const card = document.createElement('div');
+            card.className = `glass p-6 text-center border-2 transition-all cursor-pointer group ${active ? 'border-sky-400 bg-white/5' : 'border-transparent'}`;
+            
+            let preview = '';
+            if(currentTab === 'theme') {
+                preview = `<div class="h-16 w-full rounded-2xl mb-4 shadow-2xl transition-transform group-hover:scale-105" style="background:${item.grad}"></div>`;
+            } else {
+                preview = `<div class="w-12 h-12 mx-auto rounded-2xl mb-4 shadow-2xl transition-transform group-hover:rotate-12" style="background:${item.color}; ${item.type.includes('glow')?'box-shadow: 0 0 20px '+item.color:''}"></div>`;
+            }
+
+            card.innerHTML = `
+                ${preview}
+                <div class="text-[10px] font-black uppercase tracking-[0.2em] mb-1 truncate text-white">${item.name}</div>
+                <div class="text-[10px] font-bold ${owned ? 'text-sky-400' : 'text-yellow-400'} mb-5">
+                    ${owned ? 'EQUIPPED' : '🪙 ' + item.price}
+                </div>
+                <button class="w-full py-3.5 rounded-2xl text-[10px] font-black tracking-widest uppercase transition-all ${active ? 'bg-sky-500 text-white' : 'bg-white/5 text-slate-400 group-hover:bg-white/10'}">
+                    ${active ? 'Active' : (owned ? 'Select' : 'Unlock')}
+                </button>
+            `;
+
+            card.onclick = () => {
+                if(owned) {
+                    equipped[currentTab] = item.id;
+                    localStorage.setItem(`sky${currentTab.charAt(0).toUpperCase() + currentTab.slice(1)}`, item.id);
+                    updateUI();
+                } else if(totalCoins >= item.price) {
+                    totalCoins -= item.price;
+                    inventory.push(item.id);
+                    localStorage.setItem('skyInv', JSON.stringify(inventory));
+                    updateUI();
+                }
+                renderShop();
+            };
+            grid.appendChild(card);
+        });
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`tab-${tab}`).classList.add('active');
+        renderShop();
+    }
+
+    function startGame(diff) {
+        const settings = {
+            easy: { g: 0.3, j: -10, s: 7.5 },
+            medium: { g: 0.42, j: -12.5, s: 6.5 },
+            hard: { g: 0.58, j: -15, s: 6 }
+        }[diff];
+        
+        gravity = settings.g; jumpForce = settings.j; playerSpeed = settings.s;
+        score = 0; cameraY = 0;
+        highScoreLineY = (canvas.height - 150) - (highScore * 10);
+        
+        player.reset();
+        platforms = [new Platform(0, canvas.height-40, canvas.width, false)];
+        coins = []; particles = [];
+        for(let i=1; i<10; i++) generatePlatform(canvas.height - i * 140);
+        
+        gameState = 'PLAYING';
+        hideOverlay('diff-overlay');
+        hideOverlay('menu-overlay');
+    }
+
+    function gameOver() {
+        gameState = 'MENU';
+        if(score > highScore) highScore = score;
+        updateUI();
+        document.getElementById('menu-title').innerText = "CRASHED";
+        document.getElementById('menu-msg').innerText = `APEX: ${score} METERS`;
+        document.getElementById('playBtn').innerText = "RE-INITIALIZE";
+        showOverlay('menu-overlay');
+    }
+
+    function loop() {
+        frameCount++;
+        if(gameState === 'PLAYING') {
+            player.update();
+            platforms.forEach(p => p.update());
+            
+            const targetCam = player.y - canvas.height * 0.5;
+            if(targetCam < cameraY) cameraY += (targetCam - cameraY) * 0.12;
+            
+            let curS = Math.floor(Math.abs(player.y - (canvas.height - 150)) / 10);
+            if(curS > score) {
+                score = curS;
+                document.getElementById('score').innerText = score + 'm';
+            }
+
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.03;
+                if(p.life <= 0) particles.splice(i, 1);
+            });
+
+            platforms = platforms.filter(p => p.y - cameraY < canvas.height + 250);
+            const highP = platforms.reduce((min, p) => p.y < min ? p.y : min, canvas.height);
+            if(highP > cameraY - 350) generatePlatform(highP - 130 - Math.random()*50);
+        }
+
+        ctx.clearRect(0,0, canvas.width, canvas.height);
+        
+        // Record Line
+        if(highScore > 0 && Math.abs(highScoreLineY - cameraY) < canvas.height) {
+            ctx.setLineDash([20, 20]);
+            ctx.strokeStyle = "rgba(255,255,255,0.1)";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, highScoreLineY - cameraY);
+            ctx.lineTo(canvas.width, highScoreLineY - cameraY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        platforms.forEach(p => p.draw());
+        
+        // Animated 3D Coins
+        coins.forEach(c => drawCoin(c.x, c.y));
+
+        player.draw();
+
+        // Particles
+        particles.forEach(p => {
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - cameraY, p.size * p.life, 0, Math.PI*2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        requestAnimationFrame(loop);
+    }
+
+    function showOverlay(id) { document.getElementById(id).classList.remove('hidden'); }
+    function hideOverlay(id) { document.getElementById(id).classList.add('hidden'); }
+
+    window.addEventListener('resize', () => {
+        canvas.width = Math.min(window.innerWidth, 500);
+        canvas.height = window.innerHeight;
+    });
+
+    document.getElementById('playBtn').onclick = () => showOverlay('diff-overlay');
+    document.getElementById('openShopBtn').onclick = () => { showOverlay('shop-overlay'); switchTab('skin'); };
+    
+    window.addEventListener('keydown', e => keys[e.key === 'ArrowLeft' ? 'Left' : e.key === 'ArrowRight' ? 'Right' : e.key] = true);
+    window.addEventListener('keyup', e => keys[e.key === 'ArrowLeft' ? 'Left' : e.key === 'ArrowRight' ? 'Right' : e.key] = false);
+
+    canvas.addEventListener('touchstart', e => {
+        const x = e.touches[0].clientX;
+        keys[x < window.innerWidth/2 ? 'Left' : 'Right'] = true;
+        e.preventDefault();
+    }, {passive: false});
+    canvas.addEventListener('touchend', () => { keys.Left = false; keys.Right = false; });
+
+    player = new Player();
+    window.dispatchEvent(new Event('resize'));
+    updateUI();
+    loop();
+</script>
+</body>
+</html>
+
